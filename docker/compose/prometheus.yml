@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['mdm-prometheus:9090']
+  - job_name: 'api-server'
+    static_configs:
+      - targets: ['mdm-api-server:8080']
+  - job_name: 'admin-dashboard'
+    static_configs:
+      - targets: ['mdm-admin-dashboard:8080']
+  - job_name: 'auth-server'
+    static_configs:
+      - targets: ['mdm-auth-server:8080']
+  - job_name: 'analytics-server'
+    static_configs:
+      - targets: ['mdm-analytics-server:8080']
+  - job_name: 'apk-server'
+    static_configs:
+      - targets: ['mdm-apk-server:8080']

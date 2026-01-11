@@ -1,0 +1,200 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: mdm-postgres
+    environment:
+      POSTGRES_USER: ptsdirect
+      POSTGRES_PASSWORD: Aahlam-1983$
+      POSTGRES_DB: ptsdirect_mdm
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.10
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ptsdirect"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api-server:
+    build: .
+    container_name: mdm-api-server
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.20
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://ptsdirect:Aahlam-1983$@mdm-postgres:5432/ptsdirect_mdm
+      PYTHONUNBUFFERED: 1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://mdm-api-server:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  apk-server:
+    build: .
+    container_name: mdm-apk-server
+    command: python apk_server.py
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.21
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://mdm-apk-server:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  admin-dashboard:
+    build: .
+    container_name: mdm-admin-dashboard
+    command: python admin_app.py
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.22
+    ports:
+      - "8082:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://mdm-admin-dashboard:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  auth-server:
+    build: .
+    container_name: mdm-auth-server
+    command: python auth_app.py
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.23
+    ports:
+      - "8083:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://mdm-auth-server:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  analytics-server:
+    build: .
+    container_name: mdm-analytics-server
+    command: python analytics_app.py
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.24
+    ports:
+      - "8084:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://mdm-analytics-server:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  ui-dashboard:
+    image: nginx:alpine
+    container_name: mdm-ui-dashboard
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.25
+    ports:
+      - "3010:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: mdm-prometheus
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.30
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: mdm-grafana
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.31
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ptsdirect
+      GF_SECURITY_ADMIN_PASSWORD: Aahlam-1983$
+    volumes:
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.0.0
+    container_name: mdm-elasticsearch
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.32
+    ports:
+      - "9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms256m -Xmx256m"
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.0.0
+    container_name: mdm-kibana
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.33
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://mdm-elasticsearch:9200
+    restart: unless-stopped
+
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: mdm-nginx-proxy
+    networks:
+      mdm-network:
+        ipv4_address: 130.12.103.5
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./dashboard:/var/www/dashboard:ro
+    restart: unless-stopped
+
+networks:
+  mdm-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 130.12.103.0/24
+          gateway: 130.12.103.1
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  grafana_data:
